@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
+<head><meta name="MSRAI_Label_c3feb43e-95d4-42a1-ae97-85d136991a95_AI_Disclosure" content="Made with AI">
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Attendance v1.4</title>
+<title>Attendance v1.5</title>
 <style>
 /* teal = from database · green complete · blue fixed · amber missing · orange overtime · grey off */
 :root{
@@ -167,7 +167,7 @@ table.data{width:100%;border-collapse:collapse;font-size:12.5px}
 <!-- ============ LOGIN (nothing else is shown until you are signed in) ============ -->
 <div id="login" class="login">
   <div class="lbox">
-    <h2>🕐 Attendance <span class="ver">v1.4</span></h2>
+    <h2>🕐 Attendance <span class="ver">v1.5</span></h2>
     <p>Sign in with your Google account. Only approved emails can enter.</p>
     <button id="lGoogle" class="btn gbtn" type="button">
       <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
@@ -179,7 +179,7 @@ table.data{width:100%;border-collapse:collapse;font-size:12.5px}
 
 <div id="app" class="hidden">
 <header class="top">
-  <div class="brand">🕐 <b>Attendance</b> <span class="ver">v1.4</span> <small id="period">no file yet</small></div>
+  <div class="brand">🕐 <b>Attendance</b> <span class="ver">v1.5</span> <small id="period">no file yet</small></div>
   <nav class="tabs">
     <button class="tab on" data-v="check">1 · Check</button>
     <button class="tab" data-v="dash">2 · Dashboard</button>
@@ -247,7 +247,7 @@ table.data{width:100%;border-collapse:collapse;font-size:12.5px}
   </div>
   <p id="showing" class="showing"></p>
   <div class="legend pad">
-    <span><i class="box ok">✓</i>Work day</span><span><i class="box ok">✓<sup>2</sup></i>Counts 2 work days</span>
+    <span><i class="box ok">✓</i>Work day</span>
     <span><i class="box ot">✓</i>With overtime</span>
     <span><i class="box off">O</i>Day off</span><span><i class="box off">AL</i>Annual leave</span>
     <span><i class="box sick">S</i>Sick</span><span><i class="box abs">A</i>Absent</span>
@@ -264,7 +264,7 @@ table.data{width:100%;border-collapse:collapse;font-size:12.5px}
     <span class="hint">Schedules and People are saved in the database — everyone who signs in sees the same.</span>
   </div>
   <div class="card">
-    <h3>Schedules <small>— overtime starts after the end time</small></h3>
+    <h3>Schedules <small>— used for the schedule name; overtime starts after 7 working hours</small></h3>
     <div id="shiftTable"></div>
     <button id="addShift" class="btn">＋ Add schedule</button>
   </div>
@@ -288,8 +288,8 @@ table.data{width:100%;border-collapse:collapse;font-size:12.5px}
       <li><b>The database is the truth.</b> If a person + date is already in the database, Check shows the database version (☁) and ignores the file for that day.</li>
       <li>Days not in the database come from the file. Fix them, then <b>Save to database</b>.</li>
       <li>Editing a ☁ day (in Check or Dashboard) changes the database immediately.</li>
-      <li>On the Dashboard, <b>Work day</b> counts days that have an in and an out. A <b>second</b> in/out that runs into the next day (or starts the day before) counts as one more work day for that other date — but each calendar date is counted only once.</li>
-      <li><b>Working hours</b> = total time on the clock, overtime included. <b>Overtime</b> = the part after the schedule end, from minute 0. Early never counts.</li>
+      <li><b>Work day</b> = a day with an in and an out, maximum 1 per person per date. An overnight shift counts on the date it started.</li>
+      <li><b>Working hours</b> = total time on the clock. <b>Overtime</b> = time beyond 7 hours, whatever the schedule; 30 minutes or less over 7h is not overtime.</li>
       <li><b>Day off</b>: every worked minute is overtime. <b>Overtime allowed</b> not ticked: overtime 0.</li>
     </ul>
   </div>
@@ -511,23 +511,25 @@ const Engine = (() => {
     const last = used.reduce((a, b) => b.end > a.end ? b : a);
     return { line: last.end, names: used.map(w => w.sh.name) };
   }
+  /* ---------- overtime rule (v1.5) ----------
+   * Overtime = worked time BEYOND 7 hours, whatever the schedule is.
+   * 30 minutes or less over 7h = no overtime (stays normal working time).
+   * More than 30 minutes over 7h = all of it is overtime.                     */
+  const OT_AFTER_MIN = 7 * 60;   // overtime starts after 7 working hours
+  const OT_MIN_MIN   = 30;       // up to 30 minutes over 7h is NOT overtime
   function splitDay(type, sessions, date, shifts, otOn, chosen = []) {
-    const done = sessions.filter(s => s.durMin != null);
-    const total = done.reduce((t, s) => t + s.durMin, 0);
-    const res = { workMin: total, otMin: 0, line: null, names: [], why: 'NONE' };
-    if (!total) return res;
-    if (!otOn) return { ...res, why: 'OT_OFF' };
-    if (type !== 'WORK') return { ...res, otMin: total, why: 'DAY_OFF' };
-    if (!shifts.length) return { ...res, why: 'NO_SCHEDULE' };
-    let ot = 0;
-    for (const s of done) {
-      const L = overtimeLine(s, date, shifts, chosen);
-      res.line = !res.line || L.line > res.line ? L.line : res.line;
-      res.names = [...new Set([...res.names, ...L.names])];
-      const from = s.inTs > L.line ? s.inTs : L.line;
-      if (s.outTs > from) ot += Math.round((s.outTs - from) / 60000);
-    }
-    return { ...res, otMin: ot, why: ot ? 'AFTER' : 'NONE' };
+    const done = sessions.filter(s => s.durMin != null);            // only complete in/out pairs
+    const total = done.reduce((t, s) => t + s.durMin, 0);           // all minutes on the clock
+    const res = { workMin: total, otMin: 0, over: 0, line: null, names: [], why: 'NONE' };
+    if (!total) return res;                                         // nothing complete yet
+    // schedule name(s) are still worked out, only to fill the "schedule" column
+    if (shifts.length) for (const s of done)
+      res.names = [...new Set([...res.names, ...overtimeLine(s, date, shifts, chosen).names])];
+    if (!otOn) return { ...res, why: 'OT_OFF' };                    // person not allowed overtime
+    if (type !== 'WORK') return { ...res, otMin: total, why: 'DAY_OFF' };   // day off: all of it is overtime
+    const over = Math.max(0, total - OT_AFTER_MIN);                 // minutes beyond 7h
+    if (over > OT_MIN_MIN) return { ...res, otMin: over, over, why: 'AFTER' };    // more than 30m -> overtime
+    return { ...res, over, why: over ? 'UNDER_MIN' : 'NONE' };      // 30m or less -> stays working time
   }
 
   function buildCells(sessions, emps, dates, shifts, overrides) {
@@ -590,26 +592,20 @@ const Engine = (() => {
   }
 
   /**
-   * WORK DAY COUNT (Dashboard).
-   * Each saved Work day with a complete in/out claims its own date.
-   * A SECOND (or later) in/out on that day that ends on the next day claims the
-   * next date too (starts on the day before -> claims the day before).
-   * A date that is already claimed is never counted again.
+   * WORK DAY COUNT (v1.5)
+   * A saved Work day with at least one complete in/out = 1 work day. Never more.
+   * An overnight shift is saved on the date it STARTED (11th 21:00 -> 12th 04:00
+   * lives on the 11th), so the 12th only counts if there is work saved on the 12th.
    */
   function countWorkDays(rows) {
-    const claimed = new Set(), perDate = {};
+    const perDate = {};
     let total = 0;
-    const claim = d => { if (claimed.has(d)) return 0; claimed.add(d); return 1; };
-    for (const r of [...rows].sort((a, b) => a.work_date.localeCompare(b.work_date))) {
-      const io = parseInOut(r.in_out).filter(x => x.in && x.out);
-      if ((r.day_type || 'WORK') !== 'WORK' || !io.length || !(r.working_minutes > 0)) { perDate[r.work_date] = 0; continue; }
-      let c = claim(r.work_date);
-      io.slice(1).forEach(x => {
-        if (x.next) c += claim(addDays(r.work_date, 1));
-        if (x.prev) c += claim(addDays(r.work_date, -1));
-      });
-      perDate[r.work_date] = c;
-      total += c;
+    for (const r of rows) {
+      const ok = (r.day_type || 'WORK') === 'WORK'                    // a work day…
+        && r.working_minutes > 0                                      // …with real hours…
+        && parseInOut(r.in_out).some(x => x.in && x.out);             // …and a complete in/out
+      perDate[r.work_date] = ok ? 1 : 0;                              // max 1 per date
+      total += perDate[r.work_date];                                  // add to the person's total
     }
     return { total, perDate };
   }
@@ -864,6 +860,28 @@ const Store = (() => {
       Engine.applyDbRow(c, r);
       delete st.overrides[c.key];
       M.fromDb++;
+    }
+    // v1.5 — overnight shift: the tap on the other date already belongs to this day,
+    // so remove that lonely "??–04:00" (or "21:00–??") from the other date's cell
+    for (const c of M.cells.values()) {
+      for (const s of c.sessions) {
+        const otherOut = s.outTs && Engine.ymd(s.outTs) > c.date ? Engine.ymd(s.outTs) : null;   // out on next day
+        const otherIn  = s.inTs  && Engine.ymd(s.inTs)  < c.date ? Engine.ymd(s.inTs)  : null;   // in on previous day
+        for (const [d, side] of [[otherOut, 'out'], [otherIn, 'in']]) {
+          if (!d) continue;                                               // shift stays inside one date
+          const o = M.cells.get(`${c.pin}|${d}`);                         // the other date's cell
+          if (!o || o.status === 'db') continue;                          // database days are never touched
+          const near = t => side === 'out'
+            ? !t.inTs && t.outTs && Math.abs(t.outTs - s.outTs) <= 60 * 60000    // lonely out within 1h
+            : !t.outTs && t.inTs && Math.abs(t.inTs - s.inTs) <= 60 * 60000;     // lonely in within 1h
+          if (!o.sessions.some(near)) continue;                           // nothing to remove
+          o.sessions = o.sessions.filter(t => !near(t));                  // remove the lonely tap
+          const e = M.emps.find(x => x.pin === o.pin);                    // recalculate that cell
+          Object.assign(o, Engine.splitDay(o.type, o.sessions, o.date, st.shifts.filter(sh => e.shiftIds.includes(sh.id)), e.otOn));
+          o.problems = o.sessions.filter(t => t.problem).map(t => t.problem);
+          o.status = o.problems.length ? 'miss' : o.sessions.length ? (o.edited ? 'edit' : 'ok') : o.type !== 'WORK' ? 'off' : 'none';
+        }
+      }
     }
     markUnsaved(); Store.save();
     $('#drop').classList.toggle('hidden', !!st.scans.length);
@@ -1212,15 +1230,13 @@ const Store = (() => {
       return `<i class="box ${cls}">${ch}</i>`;
     }
     if (!r.working_minutes) return `<i class="box ok">W</i>`;
-    const sup = credit > 1 ? `<sup>${credit}</sup>` : '';
-    return `<i class="box ${r.overtime_minutes ? 'ot' : r.edited ? 'edit' : 'ok'}">✓${sup}</i>`;
+    return `<i class="box ${r.overtime_minutes ? 'ot' : r.edited ? 'edit' : 'ok'}">✓</i>`;   // always a plain tick
   }
   function dbTip(ev, key) {
     const r = DB.map.get(key), [pin, date] = key.split('|');
     const sess = Engine.draftToSessions(date, Engine.parseInOut(r.in_out));
     const cr = CREDIT[key];
-    const crTxt = r.day_type === 'WORK' && r.working_minutes > 0
-      ? (cr === 0 ? 'Already counted (work from the day before)' : cr > 1 ? `Counts as ${cr} work days` : 'Counts as 1 work day') : '';
+    const crTxt = cr ? 'Counts as 1 work day' : '';   // never more than 1 per date
     const b = `<div class="l c"><span>☁ From the database</span></div>`
       + `<div class="l"><span>Day</span><b>${Engine.DAY_TYPES[r.day_type] || r.day_type}</b></div>`
       + (sess.length ? sess.map(s => `<div class="l"><span>In – out</span><b>${line(s, date, false)}</b></div>`).join('') : `<div class="l"><span>No in / out time</span></div>`)
@@ -1357,19 +1373,14 @@ const Store = (() => {
   function drawSum() {
     const date = P0.date, type = $('#pType').value;
     const r = Engine.splitDay(type, Engine.draftToSessions(date, draft), date, P0.shifts, P0.otOn, S().shifts.filter(s => chosen.includes(s.id)));
-    const complete = draft.filter(x => x.in && x.out);
-    const extra = type === 'WORK' && complete.slice(1).some(x => x.next || x.prev);
     let note;
     if (!draft.some(x => x.in || x.out)) note = `No in / out time — this day counts as 1 <b>${Engine.DAY_TYPES[type]}</b> day, 0 hours.`;
     else if (r.why === 'OT_OFF') note = `${esc(P0.name)} is not allowed overtime (Settings → People), so overtime is 0.`;
     else if (r.why === 'DAY_OFF') note = `${Engine.DAY_TYPES[type]}: every worked minute is also overtime.`;
-    else if (r.why === 'NO_SCHEDULE') note = 'This person has no schedule — pick one in Settings → People.';
-    else if (!r.line) note = 'Fill in both the in and the out to count the hours.';
-    else {
-      const end = Engine.hm(r.line) + (Engine.ymd(r.line) !== date ? ` (${fmtShort(Engine.ymd(r.line))})` : '');
-      note = r.otMin ? `Overtime counted after ${end}, the end of ${r.names.join(' + ')}.` : `Nothing after ${end} (end of ${r.names.join(' + ')}), so no overtime.`;
-    }
-    if (extra) note += '<br>📅 The second in/out runs into another day, so this counts as <b>2 work days</b> on the Dashboard (unless that other day is already counted).';
+    else if (!r.workMin) note = 'Fill in both the in and the out to count the hours.';                       // incomplete
+    else if (r.why === 'AFTER') note = `Worked ${hrs(r.workMin)} — ${hrs(r.otMin)} over 7h counts as overtime.`;  // overtime
+    else if (r.why === 'UNDER_MIN') note = `Worked ${hrs(r.workMin)} — only ${hrs(r.over)} over 7h (30m or less), so no overtime.`;
+    else note = `Worked ${hrs(r.workMin)} — not over 7h, so no overtime.`;                                   // normal day
     $('#pSum').innerHTML = `<div class="l"><span>Working hours (total)</span><b>${hrs(r.workMin)}</b></div>
       <div class="l o"><span>of which overtime</span><b>${P0.otOn ? hrs(r.otMin) : 'not allowed'}</b></div><div class="n">${note}</div>`;
   }
