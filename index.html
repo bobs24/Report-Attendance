@@ -3,7 +3,7 @@
 <head><meta name="MSRAI_Label_c3feb43e-95d4-42a1-ae97-85d136991a95_AI_Disclosure" content="Made with AI">
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Attendance v1.5</title>
+<title>Attendance v1.6</title>
 <style>
 /* teal = from database · green complete · blue fixed · amber missing · orange overtime · grey off */
 :root{
@@ -167,7 +167,7 @@ table.data{width:100%;border-collapse:collapse;font-size:12.5px}
 <!-- ============ LOGIN (nothing else is shown until you are signed in) ============ -->
 <div id="login" class="login">
   <div class="lbox">
-    <h2>🕐 Attendance <span class="ver">v1.5</span></h2>
+    <h2>🕐 Attendance <span class="ver">v1.6</span></h2>
     <p>Sign in with your Google account. Only approved emails can enter.</p>
     <button id="lGoogle" class="btn gbtn" type="button">
       <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
@@ -179,7 +179,7 @@ table.data{width:100%;border-collapse:collapse;font-size:12.5px}
 
 <div id="app" class="hidden">
 <header class="top">
-  <div class="brand">🕐 <b>Attendance</b> <span class="ver">v1.5</span> <small id="period">no file yet</small></div>
+  <div class="brand">🕐 <b>Attendance</b> <span class="ver">v1.6</span> <small id="period">no file yet</small></div>
   <nav class="tabs">
     <button class="tab on" data-v="check">1 · Check</button>
     <button class="tab" data-v="dash">2 · Dashboard</button>
@@ -264,7 +264,7 @@ table.data{width:100%;border-collapse:collapse;font-size:12.5px}
     <span class="hint">Schedules and People are saved in the database — everyone who signs in sees the same.</span>
   </div>
   <div class="card">
-    <h3>Schedules <small>— used for the schedule name; overtime starts after 7 working hours</small></h3>
+    <h3>Schedules <small>— “Overtime after” = hours of work before overtime starts (more than 30 minutes over it)</small></h3>
     <div id="shiftTable"></div>
     <button id="addShift" class="btn">＋ Add schedule</button>
   </div>
@@ -286,10 +286,11 @@ table.data{width:100%;border-collapse:collapse;font-size:12.5px}
     <h3>How it works</h3>
     <ul class="rules">
       <li><b>The database is the truth.</b> If a person + date is already in the database, Check shows the database version (☁) and ignores the file for that day.</li>
+      <li><b>People</b> lists everyone saved in the database plus anyone in your file — every user sees the same list.</li>
       <li>Days not in the database come from the file. Fix them, then <b>Save to database</b>.</li>
       <li>Editing a ☁ day (in Check or Dashboard) changes the database immediately.</li>
       <li><b>Work day</b> = a day with an in and an out, maximum 1 per person per date. An overnight shift counts on the date it started.</li>
-      <li><b>Working hours</b> = total time on the clock. <b>Overtime</b> = time beyond 7 hours, whatever the schedule; 30 minutes or less over 7h is not overtime.</li>
+      <li><b>Working hours</b> = total time on the clock. <b>Overtime</b> = time beyond the schedule's <b>Overtime after</b> hours (default 7h), whatever the start/end time; 30 minutes or less over it is not overtime. With 2 schedules in one day, the higher cap is used.</li>
       <li><b>Day off</b>: every worked minute is overtime. <b>Overtime allowed</b> not ticked: overtime 0.</li>
     </ul>
   </div>
@@ -361,10 +362,10 @@ const Engine = (() => {
   const DUP_MIN = 10;                 // two taps within 10 minutes = one finger press
   const IO_OUT  = 2;                  // machine I/O code that means "clock out"
   const DEFAULT_SHIFTS = [
-    { id: 'REG', name: 'Regular', start: '09:00', end: '16:00' },
-    { id: 'S1',  name: 'Shift 1', start: '16:00', end: '00:00' },
-    { id: 'S2',  name: 'Shift 2', start: '22:00', end: '06:00' },
-    { id: 'S3',  name: 'Shift 3', start: '00:00', end: '08:00' },
+    { id: 'REG', name: 'Regular', start: '09:00', end: '16:00', cap: 7 },
+    { id: 'S1',  name: 'Shift 1', start: '16:00', end: '00:00', cap: 7 },
+    { id: 'S2',  name: 'Shift 2', start: '22:00', end: '06:00', cap: 7 },
+    { id: 'S3',  name: 'Shift 3', start: '00:00', end: '08:00', cap: 7 },
   ];
   const DAY_TYPES = { WORK: 'Work day', OFF: 'Day off', LEAVE: 'Annual leave', SICK: 'Sick', ABSENT: 'Absent' };
 
@@ -511,23 +512,27 @@ const Engine = (() => {
     const last = used.reduce((a, b) => b.end > a.end ? b : a);
     return { line: last.end, names: used.map(w => w.sh.name) };
   }
-  /* ---------- overtime rule (v1.5) ----------
-   * Overtime = worked time BEYOND 7 hours, whatever the schedule is.
-   * 30 minutes or less over 7h = no overtime (stays normal working time).
-   * More than 30 minutes over 7h = all of it is overtime.                     */
-  const OT_AFTER_MIN = 7 * 60;   // overtime starts after 7 working hours
-  const OT_MIN_MIN   = 30;       // up to 30 minutes over 7h is NOT overtime
+  /* ---------- overtime rule (v1.6) ----------
+   * Overtime = worked time BEYOND the schedule's cap ("Overtime after", default 7h),
+   * whatever the start/end time is. 30 minutes or less over the cap = no overtime.
+   * More than 30 minutes over the cap = all of it is overtime.
+   * If one day matches 2+ schedules, the highest cap of them is used.          */
+  const DEFAULT_CAP_H = 7;       // used when a schedule has no cap filled in
+  const OT_MIN_MIN    = 30;      // up to 30 minutes over the cap is NOT overtime
+  const capOf = sh => { const v = parseFloat(sh?.cap); return Number.isFinite(v) && v >= 0 ? v : DEFAULT_CAP_H; };
   function splitDay(type, sessions, date, shifts, otOn, chosen = []) {
     const done = sessions.filter(s => s.durMin != null);            // only complete in/out pairs
     const total = done.reduce((t, s) => t + s.durMin, 0);           // all minutes on the clock
-    const res = { workMin: total, otMin: 0, over: 0, line: null, names: [], why: 'NONE' };
+    const res = { workMin: total, otMin: 0, over: 0, capMin: DEFAULT_CAP_H * 60, line: null, names: [], why: 'NONE' };
     if (!total) return res;                                         // nothing complete yet
-    // schedule name(s) are still worked out, only to fill the "schedule" column
+    // which schedule(s) were worked -> schedule name + the cap to use
     if (shifts.length) for (const s of done)
       res.names = [...new Set([...res.names, ...overtimeLine(s, date, shifts, chosen).names])];
+    const used = shifts.filter(sh => res.names.includes(sh.name));
+    res.capMin = Math.round((used.length ? Math.max(...used.map(capOf)) : DEFAULT_CAP_H) * 60);
     if (!otOn) return { ...res, why: 'OT_OFF' };                    // person not allowed overtime
     if (type !== 'WORK') return { ...res, otMin: total, why: 'DAY_OFF' };   // day off: all of it is overtime
-    const over = Math.max(0, total - OT_AFTER_MIN);                 // minutes beyond 7h
+    const over = Math.max(0, total - res.capMin);                   // minutes beyond the cap
     if (over > OT_MIN_MIN) return { ...res, otMin: over, over, why: 'AFTER' };    // more than 30m -> overtime
     return { ...res, over, why: over ? 'UNDER_MIN' : 'NONE' };      // 30m or less -> stays working time
   }
@@ -592,10 +597,10 @@ const Engine = (() => {
   }
 
   /**
-   * WORK DAY COUNT (v1.5)
+   * WORK DAY COUNT (v1.6)
    * A saved Work day with at least one complete in/out = 1 work day. Never more.
-   * An overnight shift is saved on the date it STARTED (11th 21:00 -> 12th 04:00
-   * lives on the 11th), so the 12th only counts if there is work saved on the 12th.
+   * An overnight shift is saved on the date it STARTED, so the next date only
+   * counts if there is work saved on that next date.
    */
   function countWorkDays(rows) {
     const perDate = {};
@@ -605,7 +610,7 @@ const Engine = (() => {
         && r.working_minutes > 0                                      // …with real hours…
         && parseInOut(r.in_out).some(x => x.in && x.out);             // …and a complete in/out
       perDate[r.work_date] = ok ? 1 : 0;                              // max 1 per date
-      total += perDate[r.work_date];                                  // add to the person's total
+      total += perDate[r.work_date];
     }
     return { total, perDate };
   }
@@ -861,20 +866,20 @@ const Store = (() => {
       delete st.overrides[c.key];
       M.fromDb++;
     }
-    // v1.5 — overnight shift: the tap on the other date already belongs to this day,
+    // overnight shift: the tap on the other date already belongs to this day,
     // so remove that lonely "??–04:00" (or "21:00–??") from the other date's cell
     for (const c of M.cells.values()) {
       for (const s of c.sessions) {
         const otherOut = s.outTs && Engine.ymd(s.outTs) > c.date ? Engine.ymd(s.outTs) : null;   // out on next day
         const otherIn  = s.inTs  && Engine.ymd(s.inTs)  < c.date ? Engine.ymd(s.inTs)  : null;   // in on previous day
         for (const [d, side] of [[otherOut, 'out'], [otherIn, 'in']]) {
-          if (!d) continue;                                               // shift stays inside one date
-          const o = M.cells.get(`${c.pin}|${d}`);                         // the other date's cell
+          if (!d) continue;
+          const o = M.cells.get(`${c.pin}|${d}`);
           if (!o || o.status === 'db') continue;                          // database days are never touched
           const near = t => side === 'out'
             ? !t.inTs && t.outTs && Math.abs(t.outTs - s.outTs) <= 60 * 60000    // lonely out within 1h
             : !t.outTs && t.inTs && Math.abs(t.inTs - s.inTs) <= 60 * 60000;     // lonely in within 1h
-          if (!o.sessions.some(near)) continue;                           // nothing to remove
+          if (!o.sessions.some(near)) continue;
           o.sessions = o.sessions.filter(t => !near(t));                  // remove the lonely tap
           const e = M.emps.find(x => x.pin === o.pin);                    // recalculate that cell
           Object.assign(o, Engine.splitDay(o.type, o.sessions, o.date, st.shifts.filter(sh => e.shiftIds.includes(sh.id)), e.otOn));
@@ -916,6 +921,7 @@ const Store = (() => {
       const people = new Map();
       for (const r of rows) people.set(r.pin, { pin: r.pin, name: r.name, dept: r.dept || '' });
       DB.people = [...people.values()].sort((x, y) => x.name.localeCompare(y.name));
+      if (addDbPeople(rows)) recalcRows();                      // new people -> recalc with their schedules
       DB.dates = [];
       if (rows.length) for (let d = rows[0].work_date; d <= rows.at(-1).work_date; d = Engine.addDays(d, 1)) DB.dates.push(d);
       DB.at = new Date();
@@ -953,6 +959,33 @@ const Store = (() => {
     }
     DB.stale = n;
     return n;
+  }
+  /**
+   * Every person saved in the database is added to Settings → People, so ALL users
+   * see the same list as the Dashboard (not only people from their own file).
+   * Their schedule is taken from what was saved; new people are shared at once.
+   */
+  function addDbPeople(rows) {
+    const st = S(), added = [];
+    for (const p of DB.people) {
+      if (st.employees.some(e => e.pin === p.pin)) continue;          // already known
+      const names = new Set(rows.filter(r => r.pin === p.pin && r.schedule).flatMap(r => r.schedule.split(' + ')));
+      let ids = st.shifts.filter(s => names.has(s.name)).map(s => s.id);   // schedules they were saved with
+      if (!ids.length) ids = [(st.shifts.find(s => s.id === 'REG') || st.shifts[0]).id];
+      const last = rows.filter(r => r.pin === p.pin).at(-1);
+      st.employees.push({ pin: p.pin, nip: '', name: p.name, jabatan: '', dept: p.dept || '', tugas: '',
+                          shiftIds: ids, otOn: last?.overtime_allowed ?? true, show: true });
+      added.push(p.pin);
+    }
+    // also share anyone the shared settings do not have yet
+    const shared = SET.payload?.people || {};
+    const missing = st.employees.filter(e => DB.people.some(p => p.pin === e.pin) && !shared[e.pin]).map(e => e.pin);
+    if (!added.length && !missing.length) return false;
+    st.employees.sort((a, b) => a.name.localeCompare(b.name));
+    Store.save();
+    missing.forEach(pin => SET.dirty.add(pin));
+    clearTimeout(SET.timer); SET.timer = setTimeout(pushSettings, 700);   // save for everyone
+    return added.length > 0;
   }
   /** Write the recalculated numbers back, so exports / other tools see the same. */
   async function saveCorrected() {
@@ -1377,10 +1410,10 @@ const Store = (() => {
     if (!draft.some(x => x.in || x.out)) note = `No in / out time — this day counts as 1 <b>${Engine.DAY_TYPES[type]}</b> day, 0 hours.`;
     else if (r.why === 'OT_OFF') note = `${esc(P0.name)} is not allowed overtime (Settings → People), so overtime is 0.`;
     else if (r.why === 'DAY_OFF') note = `${Engine.DAY_TYPES[type]}: every worked minute is also overtime.`;
-    else if (!r.workMin) note = 'Fill in both the in and the out to count the hours.';                       // incomplete
-    else if (r.why === 'AFTER') note = `Worked ${hrs(r.workMin)} — ${hrs(r.otMin)} over 7h counts as overtime.`;  // overtime
-    else if (r.why === 'UNDER_MIN') note = `Worked ${hrs(r.workMin)} — only ${hrs(r.over)} over 7h (30m or less), so no overtime.`;
-    else note = `Worked ${hrs(r.workMin)} — not over 7h, so no overtime.`;                                   // normal day
+    else if (!r.workMin) note = 'Fill in both the in and the out to count the hours.';                        // incomplete
+    else if (r.why === 'AFTER') note = `Worked ${hrs(r.workMin)} — ${hrs(r.otMin)} over the ${hrs(r.capMin)} cap counts as overtime.`;
+    else if (r.why === 'UNDER_MIN') note = `Worked ${hrs(r.workMin)} — only ${hrs(r.over)} over the ${hrs(r.capMin)} cap (30m or less), so no overtime.`;
+    else note = `Worked ${hrs(r.workMin)} — not over the ${hrs(r.capMin)} cap, so no overtime.`;           // normal day
     $('#pSum').innerHTML = `<div class="l"><span>Working hours (total)</span><b>${hrs(r.workMin)}</b></div>
       <div class="l o"><span>of which overtime</span><b>${P0.otOn ? hrs(r.otMin) : 'not allowed'}</b></div><div class="n">${note}</div>`;
   }
@@ -1388,7 +1421,7 @@ const Store = (() => {
   /* ============================ SETTINGS ============================ */
   function wireSettings() {
     $('#addShift').onclick = () => {
-      S().shifts.push({ id: 'X' + Date.now(), name: 'New schedule', start: '08:00', end: '17:00' });
+      S().shifts.push({ id: 'X' + Date.now(), name: 'New schedule', start: '08:00', end: '17:00', cap: 7 });
       settingsChanged({ shifts: true }); refresh(); drawSettings();
     };
     $('#dbTest').onclick = checkDb;
@@ -1413,13 +1446,16 @@ const Store = (() => {
   }
   function drawSettings() {
     const st = S();
-    $('#shiftTable').innerHTML = `<table class="data"><tr><th>Name</th><th>Start</th><th>End</th><th>Length</th><th></th></tr>` +
+    $('#shiftTable').innerHTML = `<table class="data"><tr><th>Name</th><th>Start</th><th>End</th><th>Length</th><th>Overtime after</th><th></th></tr>` +
       st.shifts.map((s, i) => `<tr><td><input type="text" value="${esc(s.name)}" data-s="${i}" data-f="name"></td>
         <td><input type="time" value="${s.start}" data-s="${i}" data-f="start"></td><td><input type="time" value="${s.end}" data-s="${i}" data-f="end"></td>
         <td>${hrs(Engine.shiftLen(s))}${Engine.toMin(s.end) <= Engine.toMin(s.start) ? ' <small>(ends next day)</small>' : ''}</td>
+        <td><input type="number" min="0" max="24" step="0.5" style="width:72px" value="${s.cap ?? 7}" data-s="${i}" data-f="cap" title="Hours of work before overtime starts"> <small>h</small></td>
         <td>${s.id === 'REG' ? '<small>used by the In / Out buttons</small>' : `<button class="btn" data-dels="${i}">Remove</button>`}</td></tr>`).join('') + '</table>';
     $$('#shiftTable [data-s]').forEach(i => i.onchange = () => {
-      st.shifts[+i.dataset.s][i.dataset.f] = i.value; settingsChanged({ shifts: true }); refresh(); drawSettings();
+      let v = i.value;
+      if (i.dataset.f === 'cap') { v = Math.min(24, Math.max(0, Math.round((parseFloat(v) || 0) * 2) / 2)); i.value = v; }  // 0–24h, half hours
+      st.shifts[+i.dataset.s][i.dataset.f] = v; settingsChanged({ shifts: true }); refresh(); drawSettings();
     });
     $$('#shiftTable [data-dels]').forEach(b => b.onclick = () => {
       const id = st.shifts[+b.dataset.dels].id; st.shifts.splice(+b.dataset.dels, 1);
